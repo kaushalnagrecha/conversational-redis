@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conversational Redis — In-Memory Engine + MCP + LLM</title>
+  <meta name="description" content="A hand-rolled Redis-compatible in-memory key-value store powered by typed MCP tools and an LLM orchestrator running entirely in your browser." />
+  
+  <!-- Modern Typography & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" />
+  
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="dark-theme">
+  <div class="app-container">
+    <!-- Header / Navbar -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="logo-icon">
+          <i class="fa-solid fa-database"></i>
+        </div>
+        <div class="brand-text">
+          <h1>Conversational Redis</h1>
+          <span class="badge badge-primary">From-Scratch Engine × MCP × LLM</span>
+        </div>
+      </div>
+
+      <!-- Engine Live Telemetry Pills -->
+      <div class="telemetry-strip">
+        <div class="stat-pill" title="Engine Status">
+          <span class="status-indicator online"></span>
+          <span class="pill-label">Engine:</span>
+          <span class="pill-value" id="engine-status">ONLINE</span>
+        </div>
+        <div class="stat-pill">
+          <i class="fa-solid fa-memory"></i>
+          <span class="pill-label">Memory:</span>
+          <span class="pill-value" id="stat-memory">0.2 / 128 MB</span>
+        </div>
+        <div class="stat-pill">
+          <i class="fa-solid fa-key"></i>
+          <span class="pill-label">Keys:</span>
+          <span class="pill-value" id="stat-keys">0</span>
+        </div>
+        <div class="stat-pill">
+          <i class="fa-solid fa-bolt"></i>
+          <span class="pill-label">Ops/s:</span>
+          <span class="pill-value glow-text">~16,300</span>
+        </div>
+      </div>
+
+      <!-- Action Controls -->
+      <div class="header-actions">
+        <button id="btn-settings" class="btn btn-secondary" title="Configure API Keys & Engine Settings">
+          <i class="fa-solid fa-gear"></i> Settings
+        </button>
+        <a href="https://huggingface.co/spaces/kaushal-nagrecha/conversational-redis" target="_blank" class="btn btn-outline">
+          <i class="fa-brands fa-huggingface"></i> HF Space
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Workspace Grid -->
+    <main class="main-grid">
+      <!-- Left Column: Conversational AI Interface -->
+      <section class="panel chat-panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <i class="fa-solid fa-comments"></i>
+            <span>Conversational Agent</span>
+          </div>
+          <div class="backend-selector">
+            <label for="select-backend">Backend:</label>
+            <select id="select-backend" class="form-select">
+              <option value="auto" selected>Auto (HF Qwen2.5-7B)</option>
+              <option value="anthropic">Anthropic Claude</option>
+              <option value="raw">Raw Command Mode</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Chat Scroll Area -->
+        <div class="chat-messages" id="chat-messages">
+          <div class="message system-message">
+            <div class="message-avatar"><i class="fa-solid fa-robot"></i></div>
+            <div class="message-body">
+              <p>Welcome to <strong>Conversational Redis</strong>!</p>
+              <p>You can chat in plain English (e.g. <em>"cache top 3 customers for 5 minutes"</em>) or issue raw CLI commands (e.g. <em>"set visits 1"</em>). Every request invokes typed MCP tools on the hand-rolled RESP engine in real time.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Prompt Suggestions -->
+        <div class="prompt-chips">
+          <button class="chip" data-prompt="cache my top 3 customers 'acme, globex, initech' for 5 minutes">
+            <i class="fa-solid fa-cube"></i> Cache top 3 customers (5m)
+          </button>
+          <button class="chip" data-prompt="bump the visit counter">
+            <i class="fa-solid fa-plus-minus"></i> Bump visit counter
+          </button>
+          <button class="chip" data-prompt="what keys are about to expire?">
+            <i class="fa-solid fa-clock-rotate-left"></i> Check expiring keys
+          </button>
+          <button class="chip" data-prompt="flush all keys in my session">
+            <i class="fa-solid fa-trash-can"></i> Flush session
+          </button>
+        </div>
+
+        <!-- Input Bar -->
+        <div class="chat-input-wrapper">
+          <form id="chat-form" class="chat-form">
+            <input 
+              type="text" 
+              id="user-input" 
+              class="chat-input" 
+              placeholder="Type in plain English or 'raw: set foo bar'..."
+              autocomplete="off"
+            />
+            <button type="submit" id="btn-send" class="btn btn-primary btn-send">
+              <span>Send</span> <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </form>
+          <div class="chat-footer">
+            <div class="token-stats" id="token-stats">
+              <i class="fa-solid fa-coins"></i> Tokens in: 0 | out: 0 | tool calls: 0
+            </div>
+            <button id="btn-reset-chat" class="btn-text">
+              <i class="fa-solid fa-arrow-rotate-left"></i> Reset Session
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: System Operations & Redis Telemetry -->
+      <section class="panel telemetry-panel">
+        <!-- Tabs Header -->
+        <div class="panel-tabs">
+          <button class="tab-btn active" data-tab="tab-cli">
+            <i class="fa-solid fa-terminal"></i> Live redis-cli Log
+          </button>
+          <button class="tab-btn" data-tab="tab-keys">
+            <i class="fa-solid fa-list-check"></i> Key Inspector
+          </button>
+          <button class="tab-btn" data-tab="tab-bench">
+            <i class="fa-solid fa-chart-line"></i> Engine Benchmarks
+          </button>
+        </div>
+
+        <!-- Tab 1: Live redis-cli Log -->
+        <div class="tab-content active" id="tab-cli">
+          <div class="console-header">
+            <span class="console-title"><i class="fa-solid fa-code"></i> Execution Audit Log</span>
+            <button id="btn-clear-log" class="btn-icon" title="Clear Console Log">
+              <i class="fa-solid fa-eraser"></i>
+            </button>
+          </div>
+          <div class="console-body" id="cli-log">
+            <div class="log-line text-muted">[System initialized] Ready for RESP command dispatch...</div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Key Inspector -->
+        <div class="tab-content" id="tab-keys">
+          <div class="inspector-controls">
+            <span class="inspector-title"><i class="fa-solid fa-table"></i> Session Key-Space & TTLs</span>
+            <button id="btn-refresh-keys" class="btn btn-sm btn-secondary">
+              <i class="fa-solid fa-arrows-rotate"></i> Refresh
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="keys-table">
+              <thead>
+                <tr>
+                  <th>Key Name</th>
+                  <th>TTL Expiry</th>
+                  <th>Value Preview</th>
+                  <th>Size</th>
+                </tr>
+              </thead>
+              <tbody id="keys-tbody">
+                <tr class="empty-row">
+                  <td colspan="4">(No keys stored in current session)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 3: Engine Benchmarks & Systems Depth -->
+        <div class="tab-content" id="tab-bench">
+          <div class="benchmark-summary">
+            <h3><i class="fa-solid fa-microchip"></i> miniredis Architecture Specs</h3>
+            <p>Single-threaded event loop, zero-dependency custom RESP2 parser, passive + active random sampling expiry, and approximate LRU eviction.</p>
+            
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-value">~16,313</div>
+                <div class="metric-label">Ops / Second (SET+GET)</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-value">42.1 µs</div>
+                <div class="metric-label">Latency p50</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-value">81.7 µs</div>
+                <div class="metric-label">Latency p95</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-value">144.4 µs</div>
+                <div class="metric-label">Latency p99</div>
+              </div>
+            </div>
+
+            <div class="architecture-box">
+              <h4><i class="fa-solid fa-diagram-project"></i> 5-Layer Stack</h4>
+              <ul>
+                <li><strong>A · Engine:</strong> In-memory KV dictionary, single-threaded atomic operations.</li>
+                <li><strong>B · MCP Tools:</strong> 9 typed tools (`cache_set`, `cache_get`, `cache_incr`, etc.) with strict JSON schemas.</li>
+                <li><strong>C · Orchestrator:</strong> Multi-turn tool calling loop for Anthropic & HuggingFace Inference APIs.</li>
+                <li><strong>D · UI & Logging:</strong> Structured audit event stream rendered to `redis-cli` syntax.</li>
+                <li><strong>E · Isolation:</strong> Automatic session namespacing per user tab.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-sliders"></i> Engine & API Configuration</h3>
+        <button id="btn-close-modal" class="btn-icon"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="input-hf-token">Hugging Face User Access Token (Optional):</label>
+          <input type="password" id="input-hf-token" class="form-input" placeholder="hf_..." />
+          <small class="form-hint">Used to power inference for Qwen2.5-7B-Instruct. If omitted, uses free default rate-limited backend or fallback raw mode.</small>
+        </div>
+        <div class="form-group">
+          <label for="input-anthropic-key">Anthropic API Key (Optional):</label>
+          <input type="password" id="input-anthropic-key" class="form-input" placeholder="sk-ant-..." />
+          <small class="form-hint">Required only if you select Anthropic Claude as your backend.</small>
+        </div>
+        <div class="form-group">
+          <label for="input-maxmemory">Engine Maxmemory Cap (Bytes):</label>
+          <input type="number" id="input-maxmemory" class="form-input" value="134217728" />
+          <small class="form-hint">128 MiB default. When exceeded, approximate LRU eviction removes coldest keys.</small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

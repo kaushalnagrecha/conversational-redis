@@ -1,0 +1,17 @@
+{
+  "python": "3.13.1",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "cpu": "arm",
+  "custom": {
+    "harness": "custom-async",
+    "ops": 40000,
+    "seconds": 2.96,
+    "ops_per_sec": 13515,
+    "latency_us": {
+      "p50": 66.5,
+      "p95": 105.6,
+      "p99": 153.1
+    }
+  },
+  "redis_benchmark": null
+}

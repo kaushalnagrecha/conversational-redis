@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "name": "conversational-redis",
+  "cleanUrls": true,
+  "framework": null,
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "/$1"
+    }
+  ]
+}
