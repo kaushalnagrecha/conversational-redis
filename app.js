@@ -630,26 +630,34 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("stat-memory").textContent = `${bytesUsed} / 128 MB`;
   }
 
-  async function refreshKeyInspector() {
-    const keysRes = await toolRegistry.list_keys("*");
+  function refreshKeyInspector() {
     keysTbody.innerHTML = "";
     
-    if (!keysRes.keys || keysRes.keys.length === 0) {
+    const prefix = toolRegistry.sessionPrefix;
+    const sessionKeys = [];
+    for (const rawKey of engineStore.data.keys()) {
+      if (rawKey.startsWith(prefix)) {
+        sessionKeys.push(rawKey);
+      }
+    }
+    
+    if (sessionKeys.length === 0) {
       keysTbody.innerHTML = `<tr class="empty-row"><td colspan="4">(No keys stored in current session)</td></tr>`;
       return;
     }
 
-    for (const key of keysRes.keys) {
-      const getRes = await toolRegistry.cache_get(key);
-      const ttlRes = await toolRegistry.cache_ttl(key);
+    for (const rawKey of sessionKeys) {
+      const userKey = toolRegistry._unNs(rawKey);
+      const val = engineStore.get(rawKey);
+      const ttl = engineStore.ttl(rawKey);
       
       const tr = document.createElement("tr");
-      const ttlStr = ttlRes.ttl_seconds === -1 ? "∞ (No TTL)" : (ttlRes.ttl_seconds >= 0 ? `${ttlRes.ttl_seconds}s` : "Expired");
-      const valStr = getRes.value !== null ? (getRes.value.length > 30 ? getRes.value.substring(0, 27) + "..." : getRes.value) : "(nil)";
-      const sizeBytes = key.length + (getRes.value ? getRes.value.length : 0) + 32;
+      const ttlStr = ttl === -1 ? "∞ (No TTL)" : (ttl >= 0 ? `${ttl}s` : "Expired");
+      const valStr = val !== null ? (String(val).length > 30 ? String(val).substring(0, 27) + "..." : String(val)) : "(nil)";
+      const sizeBytes = userKey.length + (val ? String(val).length : 0) + 32;
 
       tr.innerHTML = `
-        <td style="color: var(--accent-cyan);">${key}</td>
+        <td style="color: var(--accent-cyan);">${userKey}</td>
         <td>${ttlStr}</td>
         <td style="color: var(--text-muted);">'${valStr}'</td>
         <td>${sizeBytes} B</td>
