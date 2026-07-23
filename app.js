@@ -751,7 +751,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Settings Modal Handlers
   const modal = document.getElementById("settings-modal");
-  document.getElementById("btn-settings").addEventListener("click", () => modal.classList.add("active"));
+  document.getElementById("btn-settings").addEventListener("click", () => {
+    document.getElementById("input-hf-token").value = localStorage.getItem("hf_token") || "";
+    document.getElementById("input-anthropic-key").value = localStorage.getItem("anthropic_key") || "";
+    document.getElementById("input-maxmemory").value = engineStore.maxmemory;
+    modal.classList.add("active");
+  });
+
   document.getElementById("btn-close-modal").addEventListener("click", () => modal.classList.remove("active"));
   
   document.getElementById("btn-save-settings").addEventListener("click", () => {
@@ -759,8 +765,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const ant = document.getElementById("input-anthropic-key").value.trim();
     const mem = parseInt(document.getElementById("input-maxmemory").value, 10);
 
-    if (hf) localStorage.setItem("hf_token", hf);
-    if (ant) localStorage.setItem("anthropic_key", ant);
+    if (hf) {
+      localStorage.setItem("hf_token", hf);
+    } else {
+      localStorage.removeItem("hf_token");
+    }
+
+    if (ant) {
+      localStorage.setItem("anthropic_key", ant);
+    } else {
+      localStorage.removeItem("anthropic_key");
+    }
+
     if (mem > 0) engineStore.maxmemory = mem;
 
     modal.classList.remove("active");
